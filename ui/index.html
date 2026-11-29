@@ -1,0 +1,443 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <style>
+      :root { --mute: #E5484D; }
+      html, body { height: 100%; overflow: hidden; }
+      main { height: 100%; display: flex; flex-direction: column; padding: 16px 32px 18px; gap: 12px; box-sizing: border-box; }
+      header { display: flex; align-items: center; gap: 14px; min-height: 52px; }
+      h1 { margin: 0; font-size: 26px; font-weight: 700; white-space: nowrap; }
+      .device { font: 15px var(--rcs-mono); color: var(--rcs-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+      .grow { flex: 1; }
+      .pill { display: flex; flex-direction: column; justify-content: center; min-width: 150px; max-width: 300px; height: 52px; padding: 0 14px; border-radius: 12px;
+        border: 2px solid var(--c, var(--rcs-border)); background: color-mix(in srgb, var(--c, var(--rcs-border)) 14%, transparent); box-sizing: border-box; font: inherit; color: var(--rcs-text); text-align: left; }
+      .pill .k { font: 700 11px var(--rcs-font); letter-spacing: 0.1em; color: var(--c, var(--rcs-muted)); }
+      .pill .v { font: 700 18px var(--rcs-font); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+      .pill.scene { --c: var(--rcs-accent); cursor: pointer; }
+      .pill.main.on { --c: var(--rcs-ok); } .pill.main.off { --c: var(--mute); }
+      .cap { font-size: 13px; font-weight: 600; letter-spacing: 0.08em; color: var(--rcs-muted); }
+      .bar { display: flex; align-items: center; gap: 12px; min-height: 28px; }
+      .note { margin: 0; color: var(--rcs-muted); font-size: 14px; }
+      .empty { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; text-align: center; }
+      .empty p { margin: 0; color: var(--rcs-muted); font-size: 17px; max-width: 760px; line-height: 1.5; }
+      .pager { display: flex; align-items: center; gap: 10px; font: 13px var(--rcs-mono); color: var(--rcs-muted); }
+      .pager button, .seg button { min-width: 64px; height: 36px; border-radius: 10px; border: 1px solid var(--rcs-border); background: var(--rcs-surface);
+        color: var(--rcs-text); font: 600 15px var(--rcs-font); cursor: pointer; padding: 0 14px; }
+      .pager button:disabled { opacity: 0.35; }
+      .seg { display: flex; gap: 6px; }
+      .ro { height: 30px; display: inline-flex; align-items: center; padding: 0 12px; border-radius: 15px; border: 1px solid var(--rcs-warn); color: var(--rcs-warn); font: 700 12px var(--rcs-font); letter-spacing: 0.08em; }
+      .seg button[aria-pressed=true] { border-color: var(--rcs-accent); color: var(--rcs-accent); }
+
+      /* Mutes: mute groups and MAIN on top, DCAs below. A tile is a button that shows the desk's state. */
+      #view-mutes { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 10px; }
+      .tiles { flex: 1; min-height: 0; display: grid; gap: 10px; grid-auto-rows: minmax(0, 1fr); }
+      .tiles.mg { grid-template-columns: repeat(var(--n, 7), minmax(0, 1fr)); }
+      .tiles.dca { grid-template-columns: repeat(var(--n, 8), minmax(0, 1fr)); }
+      .tile { position: relative; border-radius: 12px; border: 1px solid var(--rcs-border); background: var(--rcs-surface); color: var(--rcs-text); cursor: pointer; padding: 10px 14px 10px 20px;
+        display: flex; flex-direction: column; justify-content: space-between; text-align: left; font: inherit; min-width: 0; overflow: hidden; }
+      .tile::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 7px; background: var(--strip, transparent); }
+      .tile .n { font: 13px var(--rcs-mono); color: var(--rcs-muted); }
+      .tile .t { font: 700 20px var(--rcs-font); line-height: 1.15; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+      .tile .s { font: 800 12px var(--rcs-font); letter-spacing: 0.1em; color: var(--rcs-muted); }
+      /* Two rows of DCAs on the 440 px bar (WING has 16): number, name and state on one line. */
+      .tiles.dca.compact .tile { flex-direction: row; align-items: center; justify-content: flex-start; gap: 10px; padding: 4px 12px 4px 18px; }
+      .tiles.dca.compact .tile .t { flex: 1; font-size: 17px; }
+      .tiles.dca.compact .tile .n { font-size: 12px; }
+      .tile.muted { border: 2px solid var(--mute); background: color-mix(in srgb, var(--mute) 28%, var(--rcs-surface)); }
+      .tile.muted .s { color: var(--mute); }
+      .tile.main.live { border: 2px solid var(--rcs-ok); }
+      .tile.main.live .s { color: var(--rcs-ok); }
+      .tile:disabled { cursor: default; }
+
+      /* Channels: one narrow strip per channel, read only. Meter and fader share the desk's fader scale. */
+      #view-channels { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 10px; }
+      .strips { flex: 1; min-height: 0; display: grid; grid-template-columns: repeat(var(--n, 32), minmax(0, 1fr)); gap: 5px; }
+      .ch { min-width: 0; display: flex; flex-direction: column; gap: 4px; align-items: stretch; border-radius: 8px; background: var(--rcs-surface); border: 1px solid var(--rcs-border); padding: 4px 3px 5px; }
+      .ch .cl { height: 5px; border-radius: 3px; background: var(--strip, var(--rcs-border)); }
+      .ch .num { font: 11px var(--rcs-mono); color: var(--rcs-muted); text-align: center; }
+      .ch .nm { font: 700 11px var(--rcs-font); text-align: center; white-space: nowrap; overflow: hidden; text-overflow: clip; letter-spacing: -0.02em; }
+      .ch .well { position: relative; flex: 1; min-height: 40px; border-radius: 4px; background: var(--rcs-bg); overflow: hidden; }
+      .ch .lvl { position: absolute; left: 2px; right: 2px; bottom: 0; height: 0; background: linear-gradient(to top, #2FB36B 0 70%, #E7C341 70% 88%, #E5484D 88%); background-size: 100% var(--well, 200px); background-position: bottom; border-radius: 2px 2px 0 0; transition: height 0.1s linear; }
+      .ch .fad { position: absolute; left: 0; right: 0; height: 3px; background: var(--rcs-text); box-shadow: 0 0 0 1px var(--rcs-bg); }
+      .ch .db { font: 11px var(--rcs-mono); text-align: center; color: var(--rcs-muted); }
+      .ch .m { font: 800 10px var(--rcs-font); letter-spacing: 0.06em; text-align: center; border-radius: 4px; padding: 2px 0; color: var(--rcs-muted); border: 1px solid var(--rcs-border); }
+      .ch.off .m { background: var(--mute); color: #fff; border-color: transparent; }
+      .ch.off .nm { color: var(--rcs-muted); }
+
+      /* Scenes */
+      #view-scenes { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 10px; }
+      .scenes { flex: 1; min-height: 0; display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); grid-template-rows: repeat(3, minmax(0, 1fr)); gap: 10px; }
+      .scn { border-radius: 12px; border: 1px solid var(--rcs-border); background: var(--rcs-surface); color: var(--rcs-text); cursor: pointer; padding: 10px 12px; display: flex; flex-direction: column;
+        justify-content: space-between; text-align: left; font: inherit; min-width: 0; }
+      .scn .n { font: 13px var(--rcs-mono); color: var(--rcs-muted); }
+      .scn .t { font: 700 18px var(--rcs-font); line-height: 1.2; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; word-break: break-word; }
+      .scn .tag { font: 800 11px var(--rcs-font); letter-spacing: 0.1em; min-height: 14px; color: var(--rcs-accent); }
+      .scn.cur { border: 2px solid var(--rcs-accent); background: color-mix(in srgb, var(--rcs-accent) 18%, var(--rcs-surface)); }
+      .scn:disabled { cursor: default; }
+
+      /* Setup */
+      .setup { flex: 1; display: grid; grid-template-columns: 340px 420px 1fr; gap: 32px; align-items: start; min-height: 0; overflow-y: auto; }
+      .setup .col { display: flex; flex-direction: column; gap: 14px; }
+      .toggle { display: flex; align-items: center; gap: 14px; font-size: 17px; }
+      .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+      .chips button { min-width: 46px; height: 38px; border-radius: 9px; border: 1px solid var(--rcs-border); background: var(--rcs-surface); color: var(--rcs-muted); font: 600 15px var(--rcs-font); cursor: pointer; }
+      .chips button[aria-pressed=true] { border-color: var(--rcs-accent); color: var(--rcs-accent); background: color-mix(in srgb, var(--rcs-accent) 14%, var(--rcs-surface)); }
+      dl { margin: 0; display: grid; grid-template-columns: auto 1fr; gap: 7px 18px; font-size: 15px; }
+      dt { color: var(--rcs-muted); }
+      dd { margin: 0; font-family: var(--rcs-mono); }
+      .found { display: flex; flex-direction: column; gap: 6px; }
+      .found button { display: flex; gap: 12px; align-items: baseline; height: 44px; padding: 0 14px; border-radius: 10px; border: 1px solid var(--rcs-border); background: var(--rcs-surface); color: var(--rcs-text); font: 600 16px var(--rcs-font); cursor: pointer; text-align: left; }
+      .found button .d { font: 13px var(--rcs-mono); color: var(--rcs-muted); }
+
+      /* A taller screen (fullPanel, 1824×1080). Mutes get taller tiles; Channels shows inputs above returns and outputs. */
+      .lower { display: none; }
+      @media (min-height: 700px) {
+        .tile .t { font-size: 28px; }
+        #view-mutes .tiles { flex: none; grid-auto-rows: 200px; }
+        #view-mutes { justify-content: flex-start; }
+        .tile .s { font-size: 14px; }
+        #view-channels.tall .seg { display: none; }
+        #view-channels.tall .lower { display: grid; }
+        .ch .nm { font-size: 12px; }
+        .scenes { grid-template-columns: repeat(10, minmax(0, 1fr)); grid-template-rows: repeat(6, minmax(0, 1fr)); }
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <header>
+        <h1 id="title">Behringer Mixer</h1>
+        <span class="device" id="device"></span>
+        <rcs-status id="status" connection="disconnected"></rcs-status>
+        <span class="ro" id="ro" hidden>OSC READ ONLY</span>
+        <div class="grow"></div>
+        <button class="pill scene" id="scenePill" hidden><span class="k" id="sceneWord">SCENE</span><span class="v" id="sceneName"></span></button>
+        <div class="pill main" id="mainPill" hidden><span class="k">MAIN</span><span class="v" id="mainState"></span></div>
+      </header>
+
+      <div class="empty" id="offline" hidden>
+        <p id="offlineText"></p>
+        <rcs-button id="toSetup" variant="primary">Open Setup</rcs-button>
+      </div>
+
+      <section id="view-mutes" hidden>
+        <div class="bar"><span class="cap">MUTE GROUPS</span><span class="note" id="mutesNote"></span></div>
+        <div class="tiles mg" id="mgs"></div>
+        <div class="bar"><span class="cap">DCAs</span></div>
+        <div class="tiles dca" id="dcas"></div>
+      </section>
+
+      <section id="view-channels" hidden>
+        <div class="bar">
+          <div class="seg" id="chSeg"></div>
+          <div class="grow"></div>
+          <span class="note" id="chNote"></span>
+        </div>
+        <div class="strips" id="strips"></div>
+        <div class="strips lower" id="strips2"></div>
+      </section>
+
+      <section id="view-scenes" hidden>
+        <div class="bar"><span class="cap" id="scenesCap">SCENES</span><span class="note" id="scenesNote"></span><div class="grow"></div><div class="pager" id="pager"></div></div>
+        <div class="scenes" id="scenes"></div>
+      </section>
+
+      <section id="view-setup" class="setup" hidden>
+        <div class="col">
+          <span class="cap">DESK</span>
+          <div class="seg" id="deskType"></div>
+          <rcs-field id="address" label="Desk address" kind="ip" placeholder="192.168.0.64"></rcs-field>
+          <rcs-field id="port" label="Port (empty: find it)" kind="number"></rcs-field>
+          <div style="display: flex; gap: 10px">
+            <rcs-button id="reconnect" size="small">Reconnect</rcs-button>
+            <rcs-button id="scan" size="small">Find desks</rcs-button>
+          </div>
+          <div class="found" id="found"></div>
+        </div>
+        <div class="col">
+          <label class="toggle"><rcs-toggle id="allow" label="Allow controls"></rcs-toggle>Allow controls</label>
+          <p class="note" id="allowNote" style="white-space: normal"></p>
+          <span class="cap">MUTE GROUPS ON KEYS</span>
+          <div class="chips" id="keyMg"></div>
+          <span class="cap">DCAs ON KEYS</span>
+          <div class="chips" id="keyDca"></div>
+        </div>
+        <div class="col">
+          <dl id="info"></dl>
+        </div>
+      </section>
+    </main>
+
+    <rcs-dialog id="confirm">
+      <span id="confirmText"></span>
+      <div slot="buttons">
+        <rcs-button id="no">Cancel</rcs-button>
+        <rcs-button id="yes" variant="danger">OK</rcs-button>
+      </div>
+    </rcs-dialog>
+
+    <script type="module">
+      const $ = (id) => document.getElementById(id);
+      const isTall = () => window.innerHeight >= 700;
+      let s = null;
+      let scenePage = 0;
+      // Which strips the Channels page shows: this panel's own choice, not saved.
+      let chGroup = 'inputs';
+      let meters = {};
+      let wantMeters = null;
+
+      function el(tag, attrs = {}, text) {
+        const e = document.createElement(tag);
+        for (const [k, v] of Object.entries(attrs)) {
+          if (v === true) e.setAttribute(k, '');
+          else if (v !== false && v != null) e.setAttribute(k, String(v));
+        }
+        if (text != null) e.textContent = text;
+        return e;
+      }
+
+      // The desk's fader law (dB to 0..1), so a meter lines up with the fader beside it.
+      const dbToFader = (db) => (!(db > -90) ? 0 : db >= -10 ? (Math.min(10, db) + 30) / 40 : db >= -30 ? (db + 50) / 80 : db >= -60 ? (db + 70) / 160 : (db + 90) / 480);
+
+      let onYes = null;
+      function ask(text, label, fn) {
+        $('confirmText').textContent = text;
+        $('yes').textContent = label;
+        onYes = fn;
+        $('confirm').show();
+      }
+      $('no').onclick = () => $('confirm').close();
+      $('yes').onclick = () => {
+        $('confirm').close();
+        onYes?.();
+      };
+
+      const mainStrip = () => s.strips.find((x) => x.id === s.main);
+
+      function drawMutes() {
+        const can = s.config.allowControls;
+        $('mutesNote').textContent = can ? 'Tap to mute or unmute. MAIN asks first.' : 'View only: turn on Allow controls in Setup to mute from here.';
+        const mgs = s.muteGroups.map((g) => {
+          const b = el('button', { class: 'tile' + (g.muted ? ' muted' : ''), disabled: !can });
+          b.append(el('span', { class: 'n' }, `MUTE GROUP ${g.n}`), el('span', { class: 't' }, g.name || `Mute ${g.n}`), el('span', { class: 's' }, g.muted ? 'MUTED' : 'OFF'));
+          b.onclick = () => rcs.send({ type: 'muteGroup', n: g.n, muted: !g.muted });
+          return b;
+        });
+        const m = mainStrip();
+        if (m) {
+          const b = el('button', { class: 'tile main' + (m.on ? ' live' : ' muted'), disabled: !can });
+          b.append(el('span', { class: 'n' }, 'MAIN LR'), el('span', { class: 't' }, m.name || 'Main'), el('span', { class: 's' }, m.on ? `ON · ${m.db} dB` : 'MUTED'));
+          b.onclick = () => ask(m.on ? 'Mute the main LR? The whole room goes quiet.' : 'Unmute the main LR?', m.on ? 'Mute main' : 'Unmute main', () => rcs.send({ type: 'strip', id: s.main, on: !m.on }));
+          mgs.push(b);
+        }
+        $('mgs').style.setProperty('--n', String(mgs.length));
+        $('mgs').replaceChildren(...mgs);
+        const dcas = s.dcas.map((d) => {
+          const b = el('button', { class: 'tile' + (d.on ? '' : ' muted'), disabled: !can });
+          b.style.setProperty('--strip', d.colorName === 'Off' ? 'transparent' : d.color);
+          b.append(el('span', { class: 'n' }, `DCA ${d.n}`), el('span', { class: 't' }, d.name || `DCA ${d.n}`), el('span', { class: 's' }, d.on ? `${d.db} dB` : 'MUTED'));
+          b.onclick = () => rcs.send({ type: 'dca', n: d.n, on: !d.on });
+          return b;
+        });
+        // WING's 16 DCAs go in two rows of eight.
+        $('dcas').style.setProperty('--n', String(Math.min(8, dcas.length)));
+        $('dcas').classList.toggle('compact', dcas.length > 8 && !isTall());
+        $('dcas').replaceChildren(...dcas);
+      }
+
+      const GROUPS = {
+        inputs: { label: 'Inputs', kinds: ['ch'] },
+        returns: { label: 'Aux & FX', kinds: ['aux', 'fx'] },
+        outputs: { label: 'Buses & main', kinds: ['bus', 'send', 'mtx', 'main'] }
+      };
+
+      function stripEl(x) {
+        const c = el('div', { class: 'ch' + (x.on ? '' : ' off'), 'data-id': x.id });
+        c.style.setProperty('--strip', x.colorName === 'Off' ? 'transparent' : x.color);
+        const well = el('div', { class: 'well' });
+        const lvl = el('div', { class: 'lvl' });
+        const fad = el('div', { class: 'fad' });
+        fad.style.bottom = `calc(${((x.fader ?? 0) * 100).toFixed(1)}% - 1px)`;
+        well.append(lvl, fad);
+        const tag = { ch: '', aux: 'AUX', fx: 'FX', bus: 'BUS', send: 'FXS', mtx: 'MTX', main: '' }[x.kind];
+        c.append(el('div', { class: 'cl' }), el('div', { class: 'num' }, x.kind === 'main' ? (s.family === 'wing' ? `M${x.n}` : x.n === 1 ? 'LR' : 'M') : `${tag}${x.n}`), el('div', { class: 'nm', title: x.name || x.fallback }, x.name || x.fallback), well, el('div', { class: 'db' }, x.db), el('div', { class: 'm' }, x.on ? 'ON' : 'MUTE'));
+        return c;
+      }
+
+      function drawChannels() {
+        const tall = isTall();
+        $('view-channels').classList.toggle('tall', tall);
+        $('chSeg').replaceChildren(
+          ...Object.entries(GROUPS).map(([k, g]) => {
+            const b = el('button', { 'aria-pressed': String(k === chGroup) }, g.label);
+            b.onclick = () => ((chGroup = k), drawChannels());
+            return b;
+          })
+        );
+        $('chNote').textContent = (s.family === 'wing' ? 'WING sends meters only over its own protocol, so none here yet. ' : '') + 'Read only here. Faders move from the web view, with Allow controls on.';
+        const pick = (kinds) => s.strips.filter((x) => kinds.includes(x.kind));
+        const top = tall ? pick(['ch']) : pick(GROUPS[chGroup].kinds);
+        $('strips').style.setProperty('--n', String(Math.max(16, top.length)));
+        $('strips').replaceChildren(...top.map(stripEl));
+        const low = tall ? pick(['aux', 'fx', 'bus', 'send', 'mtx', 'main']) : [];
+        $('strips2').style.setProperty('--n', String(Math.max(16, low.length)));
+        $('strips2').replaceChildren(...low.map(stripEl));
+        paintMeters();
+      }
+
+      function paintMeters() {
+        for (const c of document.querySelectorAll('.ch[data-id]')) {
+          const db = meters[c.dataset.id];
+          const lvl = c.querySelector('.lvl');
+          const well = c.querySelector('.well');
+          well.style.setProperty('--well', well.clientHeight + 'px');
+          lvl.style.height = db === undefined ? '0' : (dbToFader(db) * 100).toFixed(1) + '%';
+        }
+      }
+
+      function drawScenes() {
+        const PER = isTall() ? 60 : 24;
+        const list = s.scenes;
+        const pages = Math.max(1, Math.ceil(list.length / PER));
+        scenePage = Math.min(scenePage, pages - 1);
+        const cur = s.currentScene?.index ?? null;
+        const word = s.sceneWord;
+        $('scenesCap').textContent = word === 'Snapshot' ? 'SNAPSHOTS' : 'SCENES';
+        $('scenesNote').textContent = s.config.allowControls ? `Tap a ${word.toLowerCase()} to load it. It asks first.` : `View only: turn on Allow controls in Setup to load ${word.toLowerCase()}s.`;
+        const tiles = list.slice(scenePage * PER, (scenePage + 1) * PER).map((x) => {
+          const b = el('button', { class: 'scn' + (x.index === cur ? ' cur' : ''), disabled: !s.config.allowControls });
+          b.append(el('span', { class: 'n' }, String(x.index).padStart(s.family === 'xair' ? 2 : 3, '0')), el('span', { class: 't' }, x.name || `${word} ${x.index}`), el('span', { class: 'tag' }, x.index === cur ? 'CURRENT' : ''));
+          b.onclick = () => ask(`Load ${word.toLowerCase()} ${x.index} "${x.name}"? The desk changes to what it holds.`, 'Load', () => rcs.send({ type: 'load', index: x.index }));
+          return b;
+        });
+        if (!list.length) tiles.push(el('p', { class: 'note' }, `The desk has no ${word.toLowerCase()}s saved.`));
+        $('scenes').replaceChildren(...tiles);
+        const box = $('pager');
+        box.replaceChildren();
+        if (pages > 1) {
+          const prev = el('button', { 'aria-label': 'Previous page' }, '◀');
+          const next = el('button', { 'aria-label': 'Next page' }, '▶');
+          prev.disabled = scenePage === 0;
+          next.disabled = scenePage >= pages - 1;
+          prev.onclick = () => ((scenePage -= 1), drawScenes());
+          next.onclick = () => ((scenePage += 1), drawScenes());
+          box.append(prev, el('span', {}, `${scenePage * PER + 1}–${Math.min(list.length, (scenePage + 1) * PER)} of ${list.length}`), next);
+        }
+      }
+
+      function chips(box, count, chosen, key) {
+        box.replaceChildren(
+          ...Array.from({ length: count }, (_, i) => {
+            const n = i + 1;
+            const on = chosen.includes(n);
+            const b = el('button', { 'aria-pressed': String(on) }, String(n));
+            b.onclick = () => {
+              const next = on ? chosen.filter((x) => x !== n) : [...chosen, n].sort((a, b) => a - b);
+              rcs.send({ type: 'config', config: { [key]: next } });
+            };
+            return b;
+          })
+        );
+      }
+
+      function drawSetup() {
+        if (!$('address').matches('[editing]')) $('address').value = s.config.address;
+        if (!$('port').matches('[editing]')) $('port').value = s.config.port ? String(s.config.port) : '';
+        $('allow').checked = s.config.allowControls;
+        $('deskType').replaceChildren(
+          ...[['auto', 'Find out'], ['x32', 'X32 · M32 · X Air'], ['wing', 'WING']].map(([v, t]) => {
+            const b = el('button', { 'aria-pressed': String(s.config.desk === v) }, t);
+            b.onclick = () => rcs.send({ type: 'config', config: { desk: v } });
+            return b;
+          })
+        );
+        $('allowNote').textContent = s.config.allowControls
+          ? 'On: mute group and DCA keys toggle on one press. MAIN and the scene keys ask for a second press.'
+          : 'Off: the module only reads the desk. It belongs to the audio engineer.';
+        chips($('keyMg'), s.muteGroups.length || 6, s.config.keyMuteGroups, 'keyMuteGroups');
+        chips($('keyDca'), s.dcas.length || 8, s.config.keyDcas, 'keyDcas');
+        $('scan').textContent = s.scanning ? 'Looking…' : 'Find desks';
+        $('found').replaceChildren(
+          ...s.found.map((f) => {
+            const b = el('button', {});
+            b.append(el('span', {}, `${f.model} ${f.name}`), el('span', { class: 'd' }, `${f.address}:${f.port}`));
+            b.onclick = () => rcs.send({ type: 'config', config: { address: f.address, port: f.port, desk: f.family === 'wing' ? 'wing' : 'x32' } });
+            return b;
+          })
+        );
+        if (!s.scanning && s.found.length === 0 && foundAsked) $('found').append(el('p', { class: 'note' }, 'No desk answered. Type its address.'));
+        const i = s.info;
+        const rows = [
+          ['Status', s.ready ? 'Connected' : s.statusText || s.connection],
+          ['Desk', i ? `${i.maker} ${i.model}` : '—'],
+          ['Name', i?.name || '—'],
+          ['Firmware', i?.firmware || '—'],
+          ['Address', s.ready ? `${s.config.address}:${s.port}` : s.config.address || '—'],
+          ['Strips', s.ready ? `${s.strips.filter((x) => x.kind === 'ch').length} channels, ${s.muteGroups.length} mute groups, ${s.dcas.length} DCAs` : '—'],
+          [s.sceneWord + 's', s.ready ? String(s.scenes.length) : '—']
+        ];
+        $('info').replaceChildren(...rows.flatMap(([k, v]) => [el('dt', {}, k), el('dd', {}, v)]));
+      }
+      let foundAsked = false;
+
+      function draw() {
+        if (!s) return;
+        const live = s.ready;
+        const view = s.view;
+        const showOffline = !live && view !== 'setup';
+        $('offline').hidden = !showOffline;
+        if (showOffline) {
+          $('offlineText').textContent = s.config.address ? s.statusText || 'Connecting…' : 'No desk set. Type its IP address in Setup, or find it there.';
+          $('toSetup').hidden = !!s.config.address;
+        }
+        for (const v of ['mutes', 'channels', 'scenes', 'setup']) $('view-' + v).hidden = view !== v || (showOffline && v !== 'setup');
+        $('view-mutes').style.display = view === 'mutes' && !showOffline ? 'flex' : 'none';
+        $('status').setAttribute('connection', s.connection);
+        $('status').textContent = live ? 'Connected' : '';
+        $('title').textContent = s.info ? `${s.info.maker} ${s.info.model}` : 'Behringer Mixer';
+        $('ro').hidden = !(live && s.readOnly);
+        $('device').textContent = live ? `${s.info?.name ?? ''} · ${s.config.address}` : s.config.address;
+        $('scenePill').hidden = $('mainPill').hidden = !live;
+        $('sceneWord').textContent = (s.sceneWord === 'Snapshot' ? 'SNAPSHOT' : 'SCENE') + (s.currentScene ? ` ${s.currentScene.index}` : '');
+        $('sceneName').textContent = s.currentScene?.name ?? '—';
+        const m = live ? mainStrip() : null;
+        $('mainPill').className = 'pill main ' + (m?.on ? 'on' : 'off');
+        $('mainState').textContent = m ? (m.on ? `ON · ${m.db} dB` : 'MUTED') : '';
+        // Meters only while the Channels page shows: the desk streams them only while asked.
+        const want = live && view === 'channels';
+        if (want !== wantMeters) {
+          wantMeters = want;
+          rcs.send({ type: 'meters', on: want });
+        }
+        if (!live && view !== 'setup') return;
+        if (view === 'mutes') drawMutes();
+        if (view === 'channels') drawChannels();
+        if (view === 'scenes') drawScenes();
+        if (view === 'setup') drawSetup();
+      }
+
+      window.addEventListener('resize', () => s && draw());
+      $('scenePill').onclick = () => rcs.send({ type: 'view', view: 'scenes' });
+      $('toSetup').onclick = () => rcs.send({ type: 'view', view: 'setup' });
+      $('reconnect').onclick = () => rcs.send({ type: 'reconnect' });
+      $('scan').onclick = () => ((foundAsked = true), rcs.send({ type: 'scan' }));
+      $('address').addEventListener('change', (e) => rcs.send({ type: 'config', config: { address: e.detail } }));
+      $('port').addEventListener('change', (e) => rcs.send({ type: 'config', config: { port: Number(e.detail) || 0 } }));
+      $('allow').addEventListener('change', (e) => rcs.send({ type: 'config', config: { allowControls: e.detail } }));
+
+      await rcs.ready();
+      rcs.on('message', (m) => {
+        if (m?.type === 'meters') {
+          meters = m.m;
+          if (s?.view === 'channels') paintMeters();
+          return;
+        }
+        if (m?.type !== 'snapshot') return;
+        s = m;
+        draw();
+      });
+      rcs.send({ type: 'hello' });
+    </script>
+  </body>
+</html>
