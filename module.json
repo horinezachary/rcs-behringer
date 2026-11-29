@@ -1,0 +1,33 @@
+{
+  "id": "behringer",
+  "name": "Behringer Mixer",
+  "version": "0.1.0",
+  "description": "X32, M32, X Air and WING: mute groups and DCAs on keys, channels, scenes",
+  "icon": "assets/icon.svg",
+  "apiVersion": 1,
+  "entry": "dist/index.js",
+  "ui": "ui",
+  "configSchema": "config.schema.json",
+  "defaults": "config.defaults.json",
+  "web": {
+    "ui": "web",
+    "pages": [
+      {
+        "id": "mutes",
+        "label": "Mutes"
+      },
+      {
+        "id": "mixer",
+        "label": "Mixer"
+      },
+      {
+        "id": "scenes",
+        "label": "Scenes"
+      },
+      {
+        "id": "setup",
+        "label": "Setup"
+      }
+    ]
+  }
+}

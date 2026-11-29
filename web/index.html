@@ -1,0 +1,434 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <style>
+      :root { --mute: #E5484D; }
+      body { padding: 24px; }
+      section { display: flex; flex-direction: column; gap: 16px; max-width: 1600px; }
+      header { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; margin-bottom: 20px; }
+      h2 { margin: 0; font-size: 22px; }
+      h3 { margin: 8px 0 0; font-size: 13px; font-weight: 700; letter-spacing: 0.08em; color: var(--rcs-muted); }
+      .device { font: 14px var(--rcs-mono); color: var(--rcs-muted); }
+      .grow { flex: 1; }
+      p, .note { margin: 0; color: var(--rcs-muted); font-size: 15px; line-height: 1.5; }
+      .card { border: 1px solid var(--rcs-border); border-radius: 14px; background: var(--rcs-surface); padding: 16px; display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+      .row { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+      .good { color: var(--rcs-ok); } .bad { color: var(--rcs-error); } .dim { color: var(--rcs-muted); }
+      input[type=text], input[type=number] { min-height: 44px; border-radius: 10px; border: 1px solid var(--rcs-border); background: var(--rcs-bg); color: var(--rcs-text);
+        padding: 0 12px; font: 16px var(--rcs-font); min-width: 0; box-sizing: border-box; width: 100%; }
+      input:focus { outline: 2px solid var(--rcs-accent); border-color: transparent; }
+      label.f { display: flex; flex-direction: column; gap: 6px; font-size: 14px; color: var(--rcs-muted); }
+      .toggle { display: flex; align-items: center; gap: 12px; font-size: 16px; color: var(--rcs-text); }
+      .pills { display: flex; flex-wrap: wrap; gap: 12px; }
+      .pill { flex: 1 1 220px; padding: 10px 16px; border-radius: 12px; border: 2px solid var(--c, var(--rcs-border)); background: color-mix(in srgb, var(--c, var(--rcs-border)) 12%, transparent); min-width: 0; }
+      .pill .k { font: 700 12px var(--rcs-font); letter-spacing: 0.1em; color: var(--c, var(--rcs-muted)); }
+      .pill .v { font: 700 20px var(--rcs-font); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+      .pill.scene { --c: var(--rcs-accent); } .pill.on { --c: var(--rcs-ok); } .pill.off { --c: var(--mute); }
+      .ro { border: 1px solid var(--rcs-warn); color: var(--rcs-warn); background: color-mix(in srgb, var(--rcs-warn) 10%, transparent); border-radius: 12px; padding: 10px 14px; font-size: 15px; }
+
+      .tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(180px, 100%), 1fr)); gap: 10px; }
+      .tile { position: relative; min-height: 96px; border-radius: 12px; border: 1px solid var(--rcs-border); background: var(--rcs-surface); color: var(--rcs-text); cursor: pointer;
+        padding: 10px 14px 10px 20px; display: flex; flex-direction: column; justify-content: space-between; gap: 6px; text-align: left; font: inherit; min-width: 0; overflow: hidden; }
+      .tile::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 7px; background: var(--strip, transparent); }
+      .tile .n { font: 13px var(--rcs-mono); color: var(--rcs-muted); }
+      .tile .t { font: 700 19px var(--rcs-font); word-break: break-word; }
+      .tile .s { font: 800 12px var(--rcs-font); letter-spacing: 0.1em; color: var(--rcs-muted); }
+      .tile.muted { border: 2px solid var(--mute); background: color-mix(in srgb, var(--mute) 24%, var(--rcs-surface)); }
+      .tile.muted .s { color: var(--mute); }
+      .tile.live { border: 2px solid var(--rcs-ok); } .tile.live .s { color: var(--rcs-ok); }
+      .tile:disabled { cursor: default; }
+
+      /* One row per strip: mute, meter with the fader over it, level. Phone width up; one page scroll. */
+      .strips { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(440px, 100%), 1fr)); gap: 8px 16px; }
+      .strip { display: grid; grid-template-columns: 8px 52px minmax(0, 1fr) 64px; grid-template-rows: auto auto; gap: 4px 10px; align-items: center; padding: 8px 10px; border-radius: 10px;
+        border: 1px solid var(--rcs-border); background: var(--rcs-surface); min-width: 0; }
+      .strip .cl { grid-row: 1 / 3; align-self: stretch; border-radius: 4px; background: var(--strip, var(--rcs-border)); }
+      .strip .nm { grid-column: 2 / 4; display: flex; gap: 8px; align-items: baseline; min-width: 0; }
+      .strip .nm .num { font: 12px var(--rcs-mono); color: var(--rcs-muted); white-space: nowrap; }
+      .strip .nm .t { font: 700 16px var(--rcs-font); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+      .strip .db { grid-column: 4; grid-row: 1; font: 13px var(--rcs-mono); color: var(--rcs-muted); text-align: right; white-space: nowrap; }
+      .strip .mute { grid-column: 2; grid-row: 2; height: 36px; border-radius: 8px; border: 1px solid var(--rcs-border); background: var(--rcs-bg); color: var(--rcs-muted); font: 800 12px var(--rcs-font); letter-spacing: 0.06em; cursor: pointer; }
+      .strip.off .mute { background: var(--mute); color: #fff; border-color: transparent; }
+      .strip.off .t { color: var(--rcs-muted); }
+      .strip .mute:disabled { cursor: default; }
+      .strip .track { grid-column: 3 / 5; grid-row: 2; position: relative; height: 36px; }
+      .strip .meter { position: absolute; left: 0; right: 0; top: 13px; height: 10px; border-radius: 5px; background: var(--rcs-bg); overflow: hidden; }
+      .strip .lvl { height: 100%; width: 0; background: linear-gradient(to right, #2FB36B 0 70%, #E7C341 70% 88%, #E5484D 88%); background-size: var(--track, 300px) 100%; transition: width 0.1s linear; }
+      .strip input[type=range] { position: absolute; inset: 0; width: 100%; height: 36px; margin: 0; background: transparent; -webkit-appearance: none; appearance: none; cursor: pointer; }
+      .strip input[type=range]:disabled { cursor: default; }
+      .strip input[type=range]::-webkit-slider-runnable-track { height: 36px; background: transparent; }
+      .strip input[type=range]::-moz-range-track { height: 36px; background: transparent; }
+      .strip input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 14px; height: 32px; margin-top: 2px; border-radius: 4px; background: var(--rcs-text); border: 2px solid var(--rcs-bg); }
+      .strip input[type=range]::-moz-range-thumb { width: 12px; height: 30px; border-radius: 4px; background: var(--rcs-text); border: 2px solid var(--rcs-bg); }
+      .strip input[type=range]:disabled::-webkit-slider-thumb { background: var(--rcs-muted); }
+
+      .scenes { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(170px, 100%), 1fr)); gap: 10px; }
+      .scn { min-height: 84px; border-radius: 12px; border: 1px solid var(--rcs-border); background: var(--rcs-surface); color: var(--rcs-text); cursor: pointer; padding: 10px 12px;
+        display: flex; flex-direction: column; justify-content: space-between; gap: 6px; text-align: left; font: inherit; min-width: 0; }
+      .scn .n { font: 13px var(--rcs-mono); color: var(--rcs-muted); }
+      .scn .t { font: 700 17px var(--rcs-font); word-break: break-word; }
+      .scn .tag { font: 800 11px var(--rcs-font); letter-spacing: 0.1em; min-height: 14px; color: var(--rcs-accent); }
+      .scn.cur { border: 2px solid var(--rcs-accent); background: color-mix(in srgb, var(--rcs-accent) 16%, var(--rcs-surface)); }
+      .scn:disabled { cursor: default; }
+
+      .grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(340px, 100%), 1fr)); gap: 16px; align-items: start; }
+      .seg { display: flex; gap: 6px; flex-wrap: wrap; }
+      .seg button, .chips button { min-height: 40px; padding: 0 14px; border-radius: 10px; border: 1px solid var(--rcs-border); background: var(--rcs-bg); color: var(--rcs-text); font: 600 15px var(--rcs-font); cursor: pointer; }
+      .seg button[aria-pressed=true], .chips button[aria-pressed=true] { border-color: var(--rcs-accent); color: var(--rcs-accent); background: color-mix(in srgb, var(--rcs-accent) 12%, var(--rcs-bg)); }
+      .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+      .chips button { min-width: 46px; padding: 0; color: var(--rcs-muted); }
+      dl { margin: 0; display: grid; grid-template-columns: auto 1fr; gap: 7px 18px; font-size: 15px; }
+      dt { color: var(--rcs-muted); }
+      dd { margin: 0; font-family: var(--rcs-mono); word-break: break-word; }
+      .found { display: flex; flex-direction: column; gap: 6px; }
+      .found button { display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: baseline; min-height: 44px; padding: 8px 14px; border-radius: 10px; border: 1px solid var(--rcs-border); background: var(--rcs-bg); color: var(--rcs-text); font: 600 16px var(--rcs-font); cursor: pointer; text-align: left; }
+      .found button .d { font: 13px var(--rcs-mono); color: var(--rcs-muted); }
+    </style>
+  </head>
+  <body>
+    <header>
+      <h2 id="title">Behringer Mixer</h2>
+      <span class="device" id="device"></span>
+      <rcs-status id="status" connection="disconnected"></rcs-status>
+    </header>
+
+    <!-- The web view's pages. Everything shown is read from the desk; changes go out only on a tap, with
+         Allow controls on. Mute groups, DCAs and strip mutes act on one tap; MAIN and scenes ask first. -->
+    <div class="card" id="offline" hidden><p id="offlineText"></p></div>
+    <div class="ro" id="ro" hidden>The desk's OSC is set to read only, so it ignores changes from here. Turn that off on the desk to use them.</div>
+    <div class="pills" id="pills" hidden style="margin-bottom: 16px">
+      <div class="pill scene"><div class="k" id="sceneWord">SCENE</div><div class="v" id="sceneName"></div></div>
+      <div class="pill" id="mainPill"><div class="k">MAIN</div><div class="v" id="mainState"></div></div>
+    </div>
+
+    <section id="page-mutes">
+      <p class="note" id="mutesNote"></p>
+      <h3>MUTE GROUPS</h3>
+      <div class="tiles" id="mgs"></div>
+      <h3>DCAs</h3>
+      <div class="strips" id="dcas"></div>
+    </section>
+
+    <section id="page-mixer" hidden>
+      <p class="note" id="mixerNote"></p>
+      <div id="groups" style="display: flex; flex-direction: column; gap: 12px"></div>
+    </section>
+
+    <section id="page-scenes" hidden>
+      <p class="note" id="scenesNote"></p>
+      <div class="scenes" id="scenes"></div>
+    </section>
+
+    <section id="page-setup" hidden>
+      <div class="grid2">
+        <div class="card">
+          <h3 style="margin: 0">DESK</h3>
+          <div class="seg" id="deskType"></div>
+          <label class="f">Address<input type="text" id="address" placeholder="192.168.0.64" autocomplete="off" /></label>
+          <label class="f">Port (empty: the desk's usual one)<input type="number" id="port" min="1" max="65535" /></label>
+          <div class="row">
+            <rcs-button id="saveAddr" variant="primary">Save</rcs-button>
+            <rcs-button id="reconnect">Reconnect</rcs-button>
+            <rcs-button id="scan">Find desks</rcs-button>
+          </div>
+          <div class="found" id="found"></div>
+        </div>
+        <div class="card">
+          <label class="toggle"><rcs-toggle id="allow" label="Allow controls"></rcs-toggle>Allow controls</label>
+          <p class="note" id="allowNote"></p>
+          <h3>MUTE GROUPS ON KEYS</h3>
+          <div class="chips" id="keyMg"></div>
+          <h3>DCAs ON KEYS</h3>
+          <div class="chips" id="keyDca"></div>
+          <p class="note">Keys show the chosen ones in order. With more DCAs than keys, a MORE DCAs key pages them.</p>
+        </div>
+        <div class="card">
+          <dl id="info"></dl>
+        </div>
+      </div>
+    </section>
+
+    <rcs-dialog id="confirm">
+      <span id="confirmText"></span>
+      <div slot="buttons">
+        <rcs-button id="no">Cancel</rcs-button>
+        <rcs-button id="yes" variant="danger">OK</rcs-button>
+      </div>
+    </rcs-dialog>
+
+    <script type="module">
+      const $ = (id) => document.getElementById(id);
+      const PAGES = ['mutes', 'mixer', 'scenes', 'setup'];
+      let page = 'mutes';
+      let s = null;
+      let meters = {};
+      let wantMeters = null;
+      let foundAsked = false;
+      // The fader being dragged: its slider is left alone while snapshots come in.
+      let dragging = null;
+
+      function el(tag, attrs = {}, text) {
+        const e = document.createElement(tag);
+        for (const [k, v] of Object.entries(attrs)) {
+          if (v === true) e.setAttribute(k, '');
+          else if (v !== false && v != null) e.setAttribute(k, String(v));
+        }
+        if (text != null) e.textContent = text;
+        return e;
+      }
+      // The X32 fader law (dB to 0..1): faders and meters are drawn on it for every desk.
+      const dbToFader = (db) => (!(db > -90) ? 0 : db >= -10 ? (Math.min(10, db) + 30) / 40 : db >= -30 ? (db + 50) / 80 : db >= -60 ? (db + 70) / 160 : (db + 90) / 480);
+
+      let onYes = null;
+      function ask(text, label, fn) {
+        $('confirmText').textContent = text;
+        $('yes').textContent = label;
+        onYes = fn;
+        $('confirm').show();
+      }
+      $('no').onclick = () => $('confirm').close();
+      $('yes').onclick = () => {
+        $('confirm').close();
+        onYes?.();
+      };
+
+      const can = () => s.config.allowControls && !s.readOnly;
+      const mainStrip = () => s.strips.find((x) => x.id === s.main);
+
+      /** A strip row: colour, number, name, level, mute, meter and fader. `id` is a strip id or "dca/<n>". */
+      function stripRow(x, id, num, onMute) {
+        const r = el('div', { class: 'strip' + (x.on ? '' : ' off'), 'data-id': id });
+        r.style.setProperty('--strip', x.colorName === 'Off' ? 'transparent' : x.color);
+        const nm = el('div', { class: 'nm' });
+        nm.append(el('span', { class: 'num' }, num), el('span', { class: 't' }, x.name || x.fallback || num));
+        const mute = el('button', { class: 'mute', disabled: !can(), 'aria-pressed': String(!x.on) }, x.on ? 'ON' : 'MUTED');
+        mute.onclick = onMute;
+        const track = el('div', { class: 'track' });
+        const meter = el('div', { class: 'meter' });
+        meter.append(el('div', { class: 'lvl' }));
+        const f = el('input', { type: 'range', min: 0, max: 1000, step: 1, disabled: !can(), 'aria-label': `${x.name || num} fader` });
+        f.value = String(Math.round((x.fader ?? 0) * 1000));
+        let t = 0;
+        f.addEventListener('pointerdown', () => (dragging = id));
+        f.addEventListener('input', () => {
+          dragging = id;
+          const now = performance.now();
+          if (now - t < 80) return;
+          t = now;
+          rcs.send({ type: 'fader', id, value: Number(f.value) / 1000 });
+        });
+        f.addEventListener('change', () => {
+          rcs.send({ type: 'fader', id, value: Number(f.value) / 1000 });
+          dragging = null;
+        });
+        track.append(meter, f);
+        r.append(el('div', { class: 'cl' }), nm, el('div', { class: 'db' }, x.db + (x.db === '—' ? '' : ' dB')), mute, track);
+        return r;
+      }
+
+      /** Redraws a list of rows, leaving the row whose fader is being dragged where it is. */
+      function fill(box, rows) {
+        if (dragging && box.querySelector(`[data-id="${dragging}"]`)) {
+          for (const r of rows) {
+            const old = box.querySelector(`[data-id="${r.dataset.id}"]`);
+            if (!old || r.dataset.id === dragging) continue;
+            old.replaceWith(r);
+          }
+          return;
+        }
+        box.replaceChildren(...rows);
+      }
+
+      function drawMutes() {
+        $('mutesNote').textContent = can() ? 'Tap a mute group or a DCA to mute or unmute it. MAIN asks first.' : s.readOnly ? '' : 'View only: turn on Allow controls on the Setup page to change the desk from here.';
+        const tiles = s.muteGroups.map((g) => {
+          const b = el('button', { class: 'tile' + (g.muted ? ' muted' : ''), disabled: !can() });
+          b.append(el('span', { class: 'n' }, `MUTE GROUP ${g.n}`), el('span', { class: 't' }, g.name || `Mute ${g.n}`), el('span', { class: 's' }, g.muted ? 'MUTED' : 'OFF'));
+          b.onclick = () => rcs.send({ type: 'muteGroup', n: g.n, muted: !g.muted });
+          return b;
+        });
+        const m = mainStrip();
+        if (m) {
+          const b = el('button', { class: 'tile ' + (m.on ? 'live' : 'muted'), disabled: !can() });
+          b.append(el('span', { class: 'n' }, 'MAIN'), el('span', { class: 't' }, m.name || m.fallback), el('span', { class: 's' }, m.on ? `ON · ${m.db} dB` : 'MUTED'));
+          b.onclick = () => ask(m.on ? 'Mute the main? The whole room goes quiet.' : 'Unmute the main?', m.on ? 'Mute main' : 'Unmute main', () => rcs.send({ type: 'strip', id: s.main, on: !m.on }));
+          tiles.push(b);
+        }
+        $('mgs').replaceChildren(...tiles);
+        fill($('dcas'), s.dcas.map((d) => stripRow({ ...d, fallback: `DCA ${d.n}` }, `dca/${d.n}`, `DCA ${d.n}`, () => rcs.send({ type: 'dca', n: d.n, on: !d.on }))));
+      }
+
+      const GROUPS = [
+        ['Inputs', ['ch']],
+        ['Aux and FX returns', ['aux', 'fx']],
+        ['Buses', ['bus', 'send']],
+        ['Matrices', ['mtx']],
+        ['Main', ['main']]
+      ];
+      const TAG = { ch: 'CH', aux: 'AUX', fx: 'FX', bus: 'BUS', send: 'FXS', mtx: 'MTX', main: 'MAIN' };
+
+      function drawMixer() {
+        $('mixerNote').textContent =
+          (can() ? 'Tap ON to mute a strip; drag a fader to move it. The screen shows what the desk reports back. ' : s.readOnly ? '' : 'View only: turn on Allow controls on the Setup page to move faders and mutes. ') +
+          (s.family === 'wing' ? 'WING sends meters only over its own protocol, so there are none here yet.' : '');
+        const box = $('groups');
+        const keep = new Set();
+        for (const [label, kinds] of GROUPS) {
+          const list = s.strips.filter((x) => kinds.includes(x.kind));
+          if (!list.length) continue;
+          const key = 'g-' + kinds.join('-');
+          keep.add(key);
+          let sec = box.querySelector(`[data-g="${key}"]`);
+          if (!sec) {
+            sec = el('div', { 'data-g': key, style: 'display: flex; flex-direction: column; gap: 8px' });
+            sec.append(el('h3', {}, label.toUpperCase()), el('div', { class: 'strips' }));
+            box.append(sec);
+          }
+          fill(
+            sec.querySelector('.strips'),
+            list.map((x) => stripRow(x, x.id, x.kind === 'main' && s.family !== 'wing' ? (x.n === 1 ? 'LR' : 'M') : `${TAG[x.kind]} ${x.n}`, () => rcs.send({ type: 'strip', id: x.id, on: !x.on })))
+          );
+        }
+        for (const sec of [...box.children]) if (!keep.has(sec.dataset.g)) sec.remove();
+        paintMeters();
+      }
+
+      function paintMeters() {
+        for (const r of document.querySelectorAll('.strip[data-id]')) {
+          const db = meters[r.dataset.id];
+          const lvl = r.querySelector('.lvl');
+          const track = r.querySelector('.meter');
+          track.style.setProperty('--track', track.clientWidth + 'px');
+          lvl.style.width = db === undefined ? '0' : (dbToFader(db) * 100).toFixed(1) + '%';
+        }
+      }
+
+      function drawScenes() {
+        const word = s.sceneWord.toLowerCase();
+        $('scenesNote').textContent = can() ? `Tap a ${word} to load it. It asks first: the desk changes to what the ${word} holds.` : s.readOnly ? '' : `View only: turn on Allow controls on the Setup page to load ${word}s.`;
+        const cur = s.currentScene?.index ?? null;
+        const tiles = s.scenes.map((x) => {
+          const b = el('button', { class: 'scn' + (x.index === cur ? ' cur' : ''), disabled: !can() });
+          b.append(el('span', { class: 'n' }, `${s.sceneWord} ${x.index}`), el('span', { class: 't' }, x.name || `${s.sceneWord} ${x.index}`), el('span', { class: 'tag' }, x.index === cur ? 'CURRENT' : ''));
+          b.onclick = () => ask(`Load ${word} ${x.index} "${x.name}"? The desk changes to what it holds.`, 'Load', () => rcs.send({ type: 'load', index: x.index }));
+          return b;
+        });
+        if (!tiles.length) tiles.push(el('p', { class: 'note' }, s.family === 'wing' ? 'No show is open on the desk, or it has no snapshots.' : `The desk has no ${word}s saved.`));
+        $('scenes').replaceChildren(...tiles);
+      }
+
+      function chips(box, count, chosen, key) {
+        box.replaceChildren(
+          ...Array.from({ length: count }, (_, i) => {
+            const n = i + 1;
+            const on = chosen.includes(n);
+            const b = el('button', { 'aria-pressed': String(on) }, String(n));
+            b.onclick = () => rcs.send({ type: 'config', config: { [key]: on ? chosen.filter((x) => x !== n) : [...chosen, n].sort((a, b) => a - b) } });
+            return b;
+          })
+        );
+      }
+
+      function drawSetup() {
+        if (document.activeElement !== $('address')) $('address').value = s.config.address;
+        if (document.activeElement !== $('port')) $('port').value = s.config.port ? String(s.config.port) : '';
+        $('allow').checked = s.config.allowControls;
+        $('deskType').replaceChildren(
+          ...[['auto', 'Find out'], ['x32', 'X32 · M32 · X Air · MR'], ['wing', 'WING']].map(([v, t]) => {
+            const b = el('button', { 'aria-pressed': String(s.config.desk === v) }, t);
+            b.onclick = () => rcs.send({ type: 'config', config: { desk: v } });
+            return b;
+          })
+        );
+        $('allowNote').textContent = s.config.allowControls
+          ? 'On: mute groups, DCAs and strip mutes change on one tap or key press; faders move here. MAIN and scenes ask first (keys: a second press).'
+          : 'Off: the module only reads the desk. The desk belongs to the audio engineer.';
+        chips($('keyMg'), s.muteGroups.length || 6, s.config.keyMuteGroups, 'keyMuteGroups');
+        chips($('keyDca'), s.dcas.length || 8, s.config.keyDcas, 'keyDcas');
+        $('scan').textContent = s.scanning ? 'Looking…' : 'Find desks';
+        $('found').replaceChildren(
+          ...s.found.map((f) => {
+            const b = el('button', {});
+            b.append(el('span', {}, `${f.model} ${f.name}`), el('span', { class: 'd' }, `${f.address}:${f.port}`));
+            b.onclick = () => rcs.send({ type: 'config', config: { address: f.address, port: f.port, desk: f.family === 'wing' ? 'wing' : 'x32' } });
+            return b;
+          })
+        );
+        if (!s.scanning && !s.found.length && foundAsked) $('found').append(el('p', { class: 'note' }, 'No desk answered. Type its address.'));
+        const i = s.info;
+        const rows = [
+          ['Status', s.ready ? 'Connected' : s.statusText || s.connection],
+          ['Desk', i ? `${i.maker} ${i.model}` : '—'],
+          ['Name', i?.name || '—'],
+          ['Firmware', i?.firmware || '—'],
+          ['Address', s.ready ? `${s.config.address}:${s.port}` : s.config.address || '—'],
+          ['Strips', s.ready ? `${s.strips.filter((x) => x.kind === 'ch').length} channels, ${s.muteGroups.length} mute groups, ${s.dcas.length} DCAs` : '—'],
+          [`${s.sceneWord}s`, s.ready ? String(s.scenes.length) : '—']
+        ];
+        if (s.family === 'wing') rows.push(['Desk OSC', s.readOnly ? 'Read only (changes ignored)' : 'Accepts changes']);
+        $('info').replaceChildren(...rows.flatMap(([k, v]) => [el('dt', {}, k), el('dd', {}, v)]));
+      }
+
+      function draw() {
+        if (!s) return;
+        const live = s.ready;
+        for (const id of PAGES) $('page-' + id).hidden = id !== page;
+        $('status').setAttribute('connection', s.connection);
+        $('status').textContent = live ? 'Connected' : '';
+        $('title').textContent = s.info ? `${s.info.maker} ${s.info.model}` : 'Behringer Mixer';
+        $('device').textContent = live ? `${s.info?.name ?? ''} · ${s.config.address}` : s.config.address;
+        const showOffline = !live && page !== 'setup';
+        $('offline').hidden = !showOffline;
+        $('offlineText').textContent = s.config.address ? s.statusText || 'Connecting…' : 'No desk set. Add its address on the Setup page, or find it there.';
+        $('ro').hidden = !(live && s.readOnly);
+        $('pills').hidden = !live || page === 'setup';
+        $('sceneWord').textContent = s.sceneWord.toUpperCase() + (s.currentScene ? ` ${s.currentScene.index}` : '');
+        $('sceneName').textContent = s.currentScene?.name ?? '—';
+        const m = live ? mainStrip() : null;
+        $('mainPill').className = 'pill ' + (m?.on ? 'on' : 'off');
+        $('mainState').textContent = m ? (m.on ? `ON · ${m.db} dB` : 'MUTED') : '';
+        // Meters only while the Mixer page shows: the desk streams them only while asked.
+        const want = live && page === 'mixer' && s.family !== 'wing';
+        if (want !== wantMeters) {
+          wantMeters = want;
+          rcs.send({ type: 'meters', on: want });
+        }
+        if (showOffline) {
+          for (const id of PAGES) if (id !== 'setup') $('page-' + id).hidden = true;
+          return;
+        }
+        if (page === 'mutes') drawMutes();
+        if (page === 'mixer') drawMixer();
+        if (page === 'scenes') drawScenes();
+        if (page === 'setup') drawSetup();
+      }
+
+      function show(p) {
+        page = PAGES.includes(p) ? p : 'mutes';
+        draw();
+      }
+
+      $('saveAddr').onclick = () => rcs.send({ type: 'config', config: { address: $('address').value.trim(), port: Number($('port').value) || 0 } });
+      $('reconnect').onclick = () => rcs.send({ type: 'reconnect' });
+      $('scan').onclick = () => ((foundAsked = true), rcs.send({ type: 'scan' }));
+      $('allow').addEventListener('change', (e) => rcs.send({ type: 'config', config: { allowControls: e.detail } }));
+      window.addEventListener('resize', () => page === 'mixer' && paintMeters());
+
+      const info = await rcs.ready();
+      rcs.on('page', show);
+      rcs.on('message', (m) => {
+        if (m?.type === 'meters') {
+          meters = m.m;
+          if (page === 'mixer') paintMeters();
+          return;
+        }
+        if (m?.type !== 'snapshot') return;
+        s = m;
+        draw();
+      });
+      show(info.page);
+      rcs.send({ type: 'hello' });
+    </script>
+  </body>
+</html>
